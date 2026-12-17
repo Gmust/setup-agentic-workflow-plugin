@@ -1,8 +1,7 @@
 ---
 name: dual-review
-description: Two independent fresh-context reviewers (plus a dedicated security reviewer on risky changes) review the current change in parallel, then re-review a shared fix list round after round until both agree on every fix. Review depth follows the change's risk. With --fix, applies the agreed fixes and has fresh reviewers verify them until both approve.
+description: Two independent fresh-context reviewers (plus a dedicated security reviewer on risky changes) review the current change in parallel, then re-review a shared fix list round after round until both agree on every fix. Review depth follows the change's risk. With --fix, applies the agreed fixes and has fresh reviewers verify them until both approve. Run it only when the user asks for /dual-review (or a dual review by name), or when another skill or its subagent (such as task-loop) calls it; don't start it on your own for an ordinary review request.
 argument-hint: "[--staged | #PR | base-ref] [--fix] [--depth quick|standard|deep] [--security | --no-security] [--rounds N] [--models a,b] [--] [focus notes]"
-disable-model-invocation: true
 allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rev-parse *) Bash(git merge-base *) Bash(git symbolic-ref *) Bash(git stash create) Bash(gh pr diff *) Bash(gh pr view *) Bash(gh issue view *) PowerShell(git status *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git rev-parse *) PowerShell(git merge-base *) PowerShell(git symbolic-ref *) PowerShell(git stash create) PowerShell(gh pr diff *) PowerShell(gh pr view *) PowerShell(gh issue view *)
 ---
 
@@ -308,6 +307,8 @@ this approval is evidence for the human reviewer, not a substitute for one.
 
 Without `--fix`, ask with AskUserQuestion: "Apply the agreed fixes?" —
 "All agreed fixes (Recommended)", "Blocker and major only", "Don't apply".
+If you can't ask (no AskUserQuestion tool, for example when another skill runs
+you inside a subagent), apply nothing and end with the report.
 Deadlocked items, suggestions and pre-existing items are applied only if the
 user names them (and picks a side for deadlocked ones).
 

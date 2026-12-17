@@ -11,7 +11,9 @@ one trustworthy check command, a living handoff, optional CI — and then keeps
 that handoff in the agent's context across long sessions. Four skills plus
 three hooks. Single-project repositories and monorepos. The same marketplace
 has [`dual-review`](plugins/dual-review/README.md), a separate two-reviewer
-consensus code review that setup recommends but never installs.
+consensus code review that setup recommends but never installs, and
+[`task-loop`](plugins/task-loop/README.md), which takes a task to reviewed,
+ready-to-commit code on top of dual-review.
 
 It sets up the workflow. It does not implement product features, scaffold a
 stack you have not chosen, or weaken your existing checks to make setup pass.
@@ -50,7 +52,7 @@ inspection costs no tool calls, and pre-approves its bundled scripts.
 ## Code review
 
 A separate plugin, [`dual-review`](plugins/dual-review/README.md) — install it
-only if you want it. `/dual-review` is user-invoked, Claude Code only: two
+only if you want it. You run `/dual-review` yourself, or task-loop runs it in its review rounds; Claude Code only: two
 read-only reviewers review the change in parallel, each round in a fresh
 session, and re-review one numbered fix list until both agree. Depth follows
 the change's risk; risky changes add a security reviewer. Findings carry every
@@ -58,6 +60,18 @@ instance of a bug class, pre-existing bugs are listed apart, and a root
 `REVIEW.md` overrides the defaults. `--fix` applies the agreed fixes and has
 fresh reviewers verify them. Nothing is committed. Also ships as a zip with
 `install.sh` / `install.ps1` for use without the plugin system.
+
+## Task loop
+
+A separate plugin, [`task-loop`](plugins/task-loop/README.md), that needs
+`dual-review` and installs it with itself. Give `/task-loop` PR review comments,
+an issue or a plain-text task: it plans and implements, then runs review rounds,
+each in a fresh session (dual-review with `--fix`, then `/code-review`), at a
+depth you pick — quick, standard or deep. It asks you for manual checks when
+something can't be verified automatically, times every phase, can work in its
+own git worktree, and stops with the code ready to commit. It never commits,
+pushes or posts on its own; a hook blocks that while a run is active. Claude
+Code only.
 
 ## Context persistence
 
@@ -114,6 +128,7 @@ flowchart TD
 /plugin marketplace add Gmust/setup-agentic-workflow-plugin
 /plugin install setup-agentic-workflow@gmust-plugins
 /plugin install dual-review@gmust-plugins           # optional code review
+/plugin install task-loop@gmust-plugins             # optional: task → ready-to-commit (brings dual-review)
 ```
 
 ### Claude Code — from a checkout
@@ -121,7 +136,8 @@ flowchart TD
 ```sh
 git clone https://github.com/Gmust/setup-agentic-workflow-plugin
 claude --plugin-dir setup-agentic-workflow-plugin/plugins/setup-agentic-workflow \
-       --plugin-dir setup-agentic-workflow-plugin/plugins/dual-review
+       --plugin-dir setup-agentic-workflow-plugin/plugins/dual-review \
+       --plugin-dir setup-agentic-workflow-plugin/plugins/task-loop
 ```
 
 Copying single skill folders into `~/.claude/skills/` is not supported any more:
@@ -139,7 +155,7 @@ Codex reads this repository's `.claude-plugin/marketplace.json`; a local
 checkout path works in place of `Gmust/...`. Observed with codex-cli 0.160.0 and
 0.171.0 on 2026-11-20: the plugin is copied to `$CODEX_HOME/plugins/cache/`
 and a new session lists the four skills as `setup-agentic-workflow:<skill>`.
-`codex plugin list` also offers `dual-review`; it is Claude Code only.
+`codex plugin list` also offers `dual-review` and `task-loop`; both are Claude Code only.
 
 Codex runs the same three hooks from the plugin's `hooks/hooks.json`, but only
 once you trust them: open `/hooks` in interactive `codex` and trust the
@@ -194,6 +210,7 @@ Add AGENTS.md and rules for agents here.
 Set up checks and a handoff for agentic work.
 /handoff finished the retry logic, tests green
 /dual-review main --fix              # with the dual-review plugin
+/task-loop pr 123                    # with the task-loop plugin
 ```
 
 It inspects the repository first, states the gaps and the files it proposes, and
@@ -279,10 +296,12 @@ instructions, or reason about CI semantics.
 ```sh
 python3 -B -m unittest discover -s plugins/setup-agentic-workflow/shared/tests -v
 sh plugins/setup-agentic-workflow/hooks/test.sh
+sh plugins/task-loop/tests/guard-git.test.sh
 ```
 
 CI runs the Python suite on Ubuntu, macOS and Windows against Python 3.10 and
-3.13, and the hooks self-check on Ubuntu and macOS.
+3.13, and the hooks self-check and task-loop's commit-guard tests on Ubuntu and
+macOS.
 
 The suite covers helper mechanics only. Behavioral scenarios for the skill
 itself live in `shared/evaluation.md`; run them in disposable repositories,

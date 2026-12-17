@@ -1,0 +1,5 @@
+# Shell scripts must stay LF on every OS: with CRLF, sh fails with exit 2,
+# and a PreToolUse hook that exits 2 blocks every command.
+*.sh text eol=lf
+*.md text eol=lf
+*.ps1 text eol=crlf

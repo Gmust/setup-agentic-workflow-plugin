@@ -2,14 +2,18 @@
 
 ## Mission and scope
 
-This repository publishes two plugins. `setup-agentic-workflow`: four skills
+This repository publishes three plugins. `setup-agentic-workflow`: four skills
 (`setup-agentic-workflow` orchestrator, `agent-entrypoints`, `quality-gate`,
 `handoff`), shared templates and helpers, and hooks that keep a living
 `docs/HANDOFF.yaml` in context across compaction; it prepares other
 repositories for coding agents. `dual-review`: a user-invoked consensus code
 review (skill plus the read-only `dual-reviewer` agent), which setup recommends
-and never installs; see [its AGENTS.md](plugins/dual-review/AGENTS.md). Neither
-implements product features, and neither does work in this repository.
+and never installs, run by the user or by task-loop; see
+[its AGENTS.md](plugins/dual-review/AGENTS.md). `task-loop`: a task-to-commit
+loop (orchestrator skill, review-session agent, commit-guard hook) that runs
+dual-review in clean-context rounds and never commits without the user; see
+[its AGENTS.md](plugins/task-loop/AGENTS.md). None of them implements product
+features, and none does work in this repository.
 
 Out of scope: adding unrelated plugins, changing anyone's installed copies, and
 any change to `LICENSE` authorship.
@@ -25,9 +29,9 @@ The plugin exists in four places, and only one of them is editable here:
 | Claude Code | `~/.claude/plugins/cache/gmust-plugins/setup-agentic-workflow/` | no — reinstall from source |
 | Codex | `~/.codex/plugins/cache/gmust-plugins/setup-agentic-workflow/` (plugin), or `~/.agents/skills/` and `~/.agents/shared/` (copied) | no — reinstall or copy from source |
 
-`dual-review` is not part of these copies. Its own source is
-`plugins/dual-review/`, installed as a plugin or by its `install.sh` /
-`install.ps1` from a zip of that folder; Codex has no equivalent.
+`dual-review` and `task-loop` are not part of these copies. Their sources are
+`plugins/dual-review/` and `plugins/task-loop/`; each installs as a plugin or by
+its `install.sh` / `install.ps1` from a zip of its folder; Codex has no equivalent.
 
 Editing an installed copy changes nothing here and is silently lost on the next
 install. Always edit the source, then rebuild the ZIP as `README.md` describes.
@@ -53,6 +57,7 @@ Never write to a path outside this repository as part of a change here.
 | Orchestrator | `.../skills/setup-agentic-workflow/SKILL.md` | Inspect once, ask once, run the parts, validate | behavioral scenarios, run by hand |
 | Part skills | `.../skills/{agent-entrypoints,quality-gate,handoff}/SKILL.md` | One artifact each; standalone and idempotent | behavioral scenarios, run by hand |
 | Review plugin | [plugins/dual-review](plugins/dual-review/AGENTS.md) | Coordinator and read-only reviewer: consensus rounds, risk-based depth, optional fix and verify | its `evaluation.md`, run by hand |
+| Task-loop plugin | [plugins/task-loop](plugins/task-loop/AGENTS.md) | Plan, implement, depth-based review rounds, ask before commit; commit guard | `tests/guard-git.test.sh`; its `evaluation.md`, run by hand |
 | Hooks | `.../hooks/hooks.json` (read by Claude Code and Codex), `.../hooks/*.sh` | Re-inject handoff on SessionStart; remind every N mutating calls; block Stop once per turn while files changed this session are newer than the handoff, or it fails lint | `hooks/test.sh` |
 | Templates | `.../shared/templates.md` | Skeletons the skills fill in, incl. `HANDOFF.yaml` and the living-handoff rule | none automated |
 | Scenarios | `.../shared/evaluation.md` | How a change is judged | run by hand in disposable repositories |
@@ -61,8 +66,8 @@ Never write to a path outside this repository as part of a change here.
 | Manifests | `.claude-plugin/marketplace.json`, `plugins/*/.claude-plugin/plugin.json` | Marketplace and plugin identity | none automated |
 | CI | `.github/workflows/tests.yml` | The gate on three platforms | itself |
 
-Two plugins are declared in `marketplace.json`. `dual-review` has its own
-`AGENTS.md` with what differs; this file covers the repository and the setup
+Three plugins are declared in `marketplace.json`. `dual-review` and `task-loop`
+each have their own `AGENTS.md` with what differs; this file covers the repository and the setup
 plugin, so a per-plugin file for setup would only restate it.
 
 ## Working rules
@@ -85,7 +90,7 @@ plugin, so a per-plugin file for setup would only restate it.
 ## Checks
 
 ```sh
-python3 -B -m unittest discover -s plugins/setup-agentic-workflow/shared/tests -v && sh plugins/setup-agentic-workflow/hooks/test.sh
+python3 -B -m unittest discover -s plugins/setup-agentic-workflow/shared/tests -v && sh plugins/setup-agentic-workflow/hooks/test.sh && sh plugins/task-loop/tests/guard-git.test.sh
 ```
 
 Standard library only; no installation step. CI runs this on Ubuntu, macOS and
@@ -93,7 +98,8 @@ Windows against Python 3.10 and 3.13, plus a `compileall` pass.
 
 Not covered by any automated check: whether the skill actually activates from a
 natural request, whether Codex loads it, and every scenario in
-`shared/evaluation.md` and `plugins/dual-review/evaluation.md`. Those are
+`shared/evaluation.md`, `plugins/dual-review/evaluation.md` and
+`plugins/task-loop/evaluation.md`. Those are
 exercised by hand in disposable repositories — headless `claude -p` with only
 these plugins via `--plugin-dir` and `--setting-sources project,local`, and
 `codex exec --trust --sandbox workspace-write` with a throwaway

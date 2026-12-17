@@ -44,3 +44,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh plugins/setup-agentic-workflow/hooks/test.sh
+  task-loop-guard:
+    name: task-loop commit guard / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh plugins/task-loop/tests/guard-git.test.sh

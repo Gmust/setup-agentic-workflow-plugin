@@ -1,0 +1,15 @@
+{
+  "name": "task-loop",
+  "displayName": "Task Loop",
+  "version": "1.0.0",
+  "description": "/task-loop: takes a task from PR review comments, an issue or plain text through plan, implementation and clean-context review rounds (dual-review, then /code-review) at a depth you pick (quick, standard, deep), asks for manual checks when needed, and stops with the code ready to commit. Never commits without asking; a hook blocks commits, pushes and gh writes while a run is active. Claude Code only.",
+  "author": {
+    "name": "Gmust",
+    "url": "https://github.com/Gmust"
+  },
+  "license": "MIT",
+  "keywords": ["workflow", "code-review", "subagents", "pull-request", "claude-code"],
+  "repository": "https://github.com/Gmust/setup-agentic-workflow-plugin",
+  "homepage": "https://github.com/Gmust/setup-agentic-workflow-plugin/tree/main/plugins/task-loop#readme",
+  "dependencies": ["dual-review"]
+}

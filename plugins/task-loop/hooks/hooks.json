@@ -1,0 +1,16 @@
+{
+  "description": "task-loop commit guard: blocks commits, pushes, branch switches and gh writes while a task-loop run is active, and always inside task-loop review sessions.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/task-loop/scripts/guard-git.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
