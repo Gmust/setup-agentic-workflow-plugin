@@ -4,7 +4,7 @@
     "name": "Gmust",
     "url": "https://github.com/Gmust"
   },
-  "description": "Plugins for setting up agent-friendly repositories.",
+  "description": "Plugins for agent-friendly repositories: setup, consensus code review, and a task-to-commit loop.",
   "version": "2.4.0",
   "plugins": [
     {
@@ -16,6 +16,11 @@
       "name": "dual-review",
       "source": "./plugins/dual-review",
       "description": "Two-reviewer consensus code review: risk-based depth, a security pass on risky changes, optional verified fixes. Recommended by setup-agentic-workflow, installed separately."
+    },
+    {
+      "name": "task-loop",
+      "source": "./plugins/task-loop",
+      "description": "Task to ready-to-commit code: plan, implement, clean-context review rounds (dual-review, then /code-review) at a depth you pick; asks before any commit. Needs dual-review; Claude Code only."
     }
   ]
 }

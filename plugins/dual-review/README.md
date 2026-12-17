@@ -93,6 +93,12 @@ keeps running the built-in review.
 A personal install (`~/.claude/skills/dual-review`) shadows the plugin: bare
 `/dual-review` runs the personal copy, the plugin one is `/dual-review:dual-review`.
 
+Other skills can run it too: [task-loop](../task-loop/README.md) calls it in
+each review round with `<sha> --fix --depth <level> -- <notes>`. Its description
+tells Claude not to start it on its own for a plain review request. Since 2.3.0
+it no longer sets `disable-model-invocation`, which would hide it from every
+caller but you.
+
 ## What the reviewers get
 
 - **Intent**: PR title and body, the linked issue (from `Fixes #N` or a branch
