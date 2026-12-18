@@ -187,6 +187,8 @@ minor:
   S alone always goes to a vote. A finding from one reviewer that the other
   only listed as a nit is still found by one: OPEN, never ACCEPTED by you.
 - Nits → a deduplicated nit list. Nits are never voted on and never block.
+  The report shows at most five, the ones most worth fixing (or the limit
+  `REVIEW.md` sets), and counts the rest.
 - Exception: A and B left nits on the same lines that read the code or text
   in conflicting ways, or propose contradictory changes. Two reviewers
   disagreeing on what it means is evidence of an ambiguity, so make it an
@@ -291,7 +293,7 @@ Scope: <diff command> · <files> files, +<adds>/−<dels>
 ### Rejected (<n>)
 - F4 path:line — <problem> · rejected: <why>
 
-### Nits (not voted)
+### Nits (not voted; at most 5, +<k> not shown)
 - path:line — <nit>
 
 ### Prevent recurrence

@@ -8,7 +8,7 @@
 
 A plugin that prepares a repository for coding agents — scoped instructions,
 one trustworthy check command, a living handoff, optional CI — and then keeps
-that handoff in the agent's context across long sessions. Four skills plus
+that handoff in the agent's context across long sessions. Six skills plus
 three hooks. Single-project repositories and monorepos. The same marketplace
 has [`dual-review`](plugins/dual-review/README.md), a separate two-reviewer
 consensus code review that setup recommends but never installs, and
@@ -18,6 +18,13 @@ ready-to-commit code on top of dual-review.
 It sets up the workflow. It does not implement product features, scaffold a
 stack you have not chosen, or weaken your existing checks to make setup pass.
 
+It follows the shift in Anthropic's [*Rethinking Claude Code best
+practices*](https://claude.dev/blog/rethinking-claude-code-best-practices/)
+(December 2026): what a person used to do in the prompt, the setup does now.
+Short instructions hold only what the code can't show, deny rules stop what
+can't be undone, the checks are out of the agent's reach, and a fresh session
+reviews instead of the author.
+
 <img src="docs/assets/cat-walk.gif" width="96" alt="">
 
 ## What it creates
@@ -26,10 +33,13 @@ stack you have not chosen, or weaken your existing checks to make setup pass.
 | --- | --- | --- |
 | Agent entry points | `AGENTS.md`, `CLAUDE.md` (or `.claude/CLAUDE.md`) | Shared rules once, imported rather than duplicated |
 | Per-project instructions | `<project>/AGENTS.md`, plus `<project>/CLAUDE.md` holding `@AGENTS.md` for Claude | In a monorepo, only what differs from the root |
-| Code and document map | inside `AGENTS.md` | Real entry points, ownership boundaries, which check covers what, one design source per UI project; a spec framework already in use (OpenSpec) is linked, never copied |
+| Map | inside `AGENTS.md` | Only what the code doesn't show: where requirements, decisions and the design source live, services reached only indirectly, areas with their own check. No folder tour. A spec framework already in use (OpenSpec) is linked, never copied |
 | Roadmap | `ROADMAP.md` | Only when you want one (setup asks): the milestones you name, in your order, each with a done-when, plus what is not planned. Agents work toward the current one and change only its status |
 | Boundaries | inside `AGENTS.md` | Real paths not to edit without asking — secrets, generated output, lockfiles, migrations, CI workflows, infra — paths that always need a human reviewer, and shared contracts with their owner and consumers |
-| Review instructions | `REVIEW.md`, `.github/pull_request_template.md` | Only when the team uses AI review (Claude Code's Code Review or `/dual-review`): what counts as Important here, what not to report, what to always check — from this repository's facts, never a generic checklist. The PR template asks for Testing, Risk and How to revert |
+| Review instructions | `REVIEW.md`, `.github/pull_request_template.md`, `CODEOWNERS` | Only when the team uses AI review (Claude Code's Code Review or `/dual-review`): what counts as Important here, what not to report, what to always check, at most five nits — from this repository's facts, never a generic checklist. The PR template asks for Testing, Risk and How to revert. `CODEOWNERS` only with handles you give, over `.github/`, `.claude/`, the checks and the risky paths |
+| Deny rules | `.claude/settings.json` | Claude Code: reading ignored secret files, discarding uncommitted work, merging PRs, and your own publish and deploy commands are denied; the check script, hooks, settings and acceptance tests can't be edited by the agent they check. Written last, merged, never touching personal settings |
+| Check hook | `.claude/hooks/check-on-stop.sh` | On request, for cloud sessions: runs the gate before Claude may stop and sends failures back; gives up after three tries |
+| Verify skill | `.claude/skills/verify/SKILL.md` | On request, for an app an agent can start: how to run it from a fresh clone without a screen, with test data, and check a change |
 | Handoff | `docs/HANDOFF.yaml` | Living snapshot: goal, done, wip, blocked, next, decisions — ~40 lines, refs not content |
 | Quality gate | your repository's own runner | One command that terminates and fails loudly |
 | CI | your existing provider | Calls the same command, on the platforms you claim to support |
@@ -41,10 +51,12 @@ already-configured repository makes no changes.
 
 | Skill | Does | Standalone trigger |
 | --- | --- | --- |
-| `setup-agentic-workflow` | Inspects once, asks once, runs the three parts in order, validates | "prepare this repo for agents" |
-| `agent-entrypoints` | `AGENTS.md`, `CLAUDE.md` (+`@AGENTS.md`), monorepo per-project files, boundaries, code map incl. design source of truth and OpenSpec; `ROADMAP.md` on request; `REVIEW.md` and PR template when AI review is used | "add AGENTS.md", "de-duplicate CLAUDE.md", "add REVIEW.md" |
-| `quality-gate` | One check command; CI on it. Never narrows an existing script | "set up checks", "add CI for agents" |
+| `setup-agentic-workflow` | Inspects once, asks once, runs the four parts in order, validates, and lists the settings only you can change | "prepare this repo for agents" |
+| `agent-entrypoints` | `AGENTS.md`, `CLAUDE.md` (+`@AGENTS.md`), monorepo per-project files, boundaries, a map of what the code doesn't show; `ROADMAP.md` on request; `REVIEW.md`, PR template and `CODEOWNERS` when AI review is used. Proposes removing folder tours, capitalized MUSTs and rules a tool enforces from existing files | "add AGENTS.md", "trim CLAUDE.md", "add REVIEW.md" |
+| `quality-gate` | One check command; CI on it for every PR, unconditionally; on request a cloud check hook and a verify skill. Never narrows an existing script | "set up checks", "add CI for agents", "add a verify skill" |
 | `handoff` | `/handoff [note]` refreshes `docs/HANDOFF.yaml`; first run adds the rule and optional hooks | "save progress", "snapshot state" |
+| `guardrails` | Deny rules in `.claude/settings.json` for what can't be undone, edit protection for the checks, and a list of personal settings to change (auto mode, sandbox, allow rules). Claude Code only | "what should Claude never do here", "add deny rules" |
+| `recurring-bugs` | `/recurring-bugs [n]`: reads review comments and reverts on the last 50 merged PRs with `gh` and proposes a test, lint rule or `REVIEW.md` line for each problem seen twice. Changes nothing | "what keeps slipping through review" |
 
 Each skill injects the repository's current state when it loads (`!`cmd``), so
 inspection costs no tool calls, and pre-approves its bundled scripts.
@@ -67,9 +79,11 @@ A separate plugin, [`task-loop`](plugins/task-loop/README.md), that needs
 `dual-review` and installs it with itself. Give `/task-loop` PR review comments,
 an issue or a plain-text task: it plans and implements, then runs review rounds,
 each in a fresh session (dual-review with `--fix`, then `/code-review`), at a
-depth you pick — quick, standard or deep. It asks you for manual checks when
-something can't be verified automatically, times every phase, can work in its
-own git worktree, and stops with the code ready to commit. It never commits,
+depth you pick — quick, standard or deep, never below deep on the paths your
+repository marks as risky. It writes the acceptance tests before the code and
+keeps them frozen, runs the project's verify skill before asking you for manual
+checks, times every phase, can work in its own git worktree, and stops with the
+code ready to commit. It never commits,
 pushes or posts on its own; a hook blocks that while a run is active. Claude
 Code only.
 
@@ -178,7 +192,7 @@ Without the plugin system:
 git clone https://github.com/Gmust/setup-agentic-workflow-plugin
 mkdir -p ~/.agents/skills
 cd setup-agentic-workflow-plugin/plugins/setup-agentic-workflow/skills
-cp -R setup-agentic-workflow agent-entrypoints quality-gate handoff ~/.agents/skills/
+cp -R setup-agentic-workflow agent-entrypoints quality-gate handoff guardrails recurring-bugs ~/.agents/skills/
 cd -
 cp -R setup-agentic-workflow-plugin/plugins/setup-agentic-workflow/shared ~/.agents/shared
 ```
@@ -209,6 +223,7 @@ Prepare this repository for working with coding agents.
 Add AGENTS.md and rules for agents here.
 Set up checks and a handoff for agentic work.
 /handoff finished the retry logic, tests green
+/recurring-bugs                      # every few weeks, on a GitHub repository
 /dual-review main --fix              # with the dual-review plugin
 /task-loop pr 123                    # with the task-loop plugin
 ```
@@ -232,7 +247,11 @@ This is the part that distinguishes it from "generate me an AGENTS.md":
   an architecture, a roadmap milestone, or a precedence between conflicting
   documents.
 - **It will not touch your personal setup** — no installing skills, hooks or MCP
-  servers as a side effect of repository setup.
+  servers as a side effect of repository setup, and no edits to your personal
+  settings (auto mode, sandbox, allow rules): it lists them in the report.
+- **It will not delete your rules.** Folder tours, capitalized MUSTs and rules a
+  linter already enforces are proposed for removal, with the reason, and
+  removed only on your yes.
 - **It changes nothing on a repeat run** when the requested setup is already
   complete, including dates and handoff text.
 

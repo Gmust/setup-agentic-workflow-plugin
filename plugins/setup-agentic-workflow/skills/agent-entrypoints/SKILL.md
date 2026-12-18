@@ -1,6 +1,6 @@
 ---
 name: agent-entrypoints
-description: "Add or standardize agent instruction files: root AGENTS.md and CLAUDE.md with @AGENTS.md import, per-project AGENTS.md in monorepos (plus a CLAUDE.md importing it for Claude), the working agreement, boundaries (do-not-touch paths, human-review paths, shared contracts), a code and document map that links requirements, architecture, ADRs, an existing spec framework (OpenSpec) and the design source of truth (Figma, DESIGN.md, tokens), an optional ROADMAP.md holding only the milestones the user names, and review entry points (REVIEW.md, PR template) when the team uses AI review. Use when a repo needs AGENTS.md, CLAUDE.md or REVIEW.md created, merged, or de-duplicated, or when the code map is missing or stale. Does not touch checks, CI, or the handoff."
+description: "Add, standardize or trim agent instruction files: root AGENTS.md and CLAUDE.md with @AGENTS.md import, per-project AGENTS.md in monorepos (plus a CLAUDE.md importing it for Claude), the working agreement, boundaries (do-not-touch paths, human-review paths, shared contracts), a map of only what the code doesn't show (requirements, ADRs, an existing spec framework such as OpenSpec, the design source of truth, services reached indirectly), an optional ROADMAP.md holding only the milestones the user names, and review entry points (REVIEW.md, PR template, CODEOWNERS) when the team uses AI review. Every rule carries its reason; folder tours, capitalized MUSTs and rules a tool enforces are proposed for removal. Use when a repo needs AGENTS.md, CLAUDE.md or REVIEW.md created, merged, de-duplicated or trimmed, or when the map is missing or stale. Does not touch checks, CI, settings or the handoff."
 allowed-tools: Bash(python3 ${CLAUDE_PLUGIN_ROOT}/shared/scripts/*), Bash(git status *), Bash(git log *), Bash(git diff *)
 ---
 
@@ -15,9 +15,10 @@ Roadmap and specs: !`ls -d ROADMAP.md docs/ROADMAP.md openspec 2>/dev/null | gre
 Monorepo markers: !`ls pnpm-workspace.yaml go.work turbo.json nx.json MODULE.bazel settings.gradle 2>/dev/null; jq -c .workspaces package.json 2>/dev/null; grep -l '^\[workspace\]' Cargo.toml 2>/dev/null`
 
 Owns `AGENTS.md`, `CLAUDE.md`, per-project instructions, the working agreement
-and the code/document map. Skeletons: [templates](../../shared/templates.md).
-Fill them from the repository, drop sections that do not apply, and prefer an
-existing file's headings over imposing new ones.
+and the map. Skeletons, and the rules every instruction line must meet, are in
+[templates](../../shared/templates.md). Fill them from the repository, drop
+sections that do not apply, and prefer an existing file's headings over
+imposing new ones.
 
 When run standalone: read existing instructions and the worktree first, establish
 the repository shape (single project, monorepo, or a folder of separate repos —
@@ -47,10 +48,22 @@ roadmap exists, whether agents get one.
   demand and the root one by walking up from where it starts, so never import
   the root `AGENTS.md` there — that loads root rules twice and still misses
   the project's deltas. A single-project
-  repository gets root files only. In the root code map, reference each in-scope
+  repository gets root files only. In the root map, reference each in-scope
   package's `AGENTS.md` as a relative Markdown link rather than as plain text,
   so a renamed or moved package breaks the link instead of leaving the map
   quietly wrong, and so the validator resolves those files from the root.
+- **Lean instructions:** Write only what an agent can't learn from the code,
+  give each rule its reason, and use plain sentences (the full list is at the
+  top of [templates](../../shared/templates.md)). A rule that must never break
+  also gets a mechanism, a deny rule (guardrails) or a hook or CI step
+  (quality-gate), and keeps one sentence here. In existing `AGENTS.md`,
+  `CLAUDE.md` and `REVIEW.md`, list what fails those rules as proposed
+  removals with `path:line` and the reason: folder or structure tours,
+  IMPORTANT or MUST in capitals, "think hard" or "be thorough", step-by-step
+  procedures (offer to move a real one into a skill), rules a linter, formatter
+  or hook already enforces, and fixes for an old model's mistakes. Remove only
+  what the user accepts; they are the user's rules. Recommend `/context` to see
+  what the files cost and `/doctor prompt-audit` after each model change.
 - **Working agreement:** Keep instructions concise: source-of-truth order,
   inspect-before-editing, preserving unrelated work, destructive-action
   confirmation, expected evidence before implementation, focused changes,
@@ -65,9 +78,12 @@ roadmap exists, whether agents get one.
   contract (OpenAPI, proto, GraphQL schema, shared types package), list it with
   its owning project and its consumers: changing it needs confirmation and
   names every consumer it affects.
-- **Code and document map:** Identify actual entry points and ownership boundaries.
-  Link product requirements, architecture, accepted decisions, and relevant
-  checks by task when those documents exist. Label plans and unresolved decisions.
+- **Map:** Only what the code doesn't show an agent: where requirements,
+  architecture and accepted decisions live; services or jobs the code reaches
+  only indirectly (by URL, queue name or another repository); areas whose
+  check differs from the root gate. No row per folder and no description of
+  what directories contain: agents read the tree, and such a description goes
+  stale. Link documents only when they exist. Label plans and unresolved decisions.
   Add a short missing section only when useful; do not fabricate a full spec,
   architecture, or precedence between conflicting documents.
   A spec framework already in use owns its content. With OpenSpec, link
@@ -94,9 +110,15 @@ roadmap exists, whether agents get one.
   constraints, Do not report from the check command and the generated,
   vendored and lockfile paths, Always check from the Human review required
   paths and rules no linter can enforce. Keep it short and specific to this
-  repository; never paste a stack's generic best practices. On a GitHub
-  repository without a pull request template, add one with Testing, Risk and
-  How to revert. `CODEOWNERS` only with handles the user gives.
+  repository; never paste a stack's generic best practices. Cap Nits at five
+  and require `path:line` evidence: uncapped nits turn into extra fix rounds.
+  Add a "when <area> changes, check <what broke there last time>" line only
+  from an incident, revert or review the user or the history names. On a
+  GitHub repository without a pull request template, add one with Testing,
+  Risk and How to revert. `CODEOWNERS` only with handles the user gives,
+  covering `.github/`, `.claude/`, the check script, acceptance tests and
+  dependency manifests as well as the Human review required paths (template);
+  recommend the branch rules that make it count, never apply them.
 
 Keep credentials, private prompts and machine-specific absolute paths out.
 

@@ -1,9 +1,9 @@
 ---
 name: task-loop
-description: Take a task from a pull request's review comments, a GitHub or Jira issue, or a plain-text request; plan and implement it; run it through clean-context review rounds (/dual-review and /code-review, at a quick, standard or deep depth the user picks) that apply agreed fixes; ask the user for manual checks when they are needed; and stop with the code ready to commit, asking before any commit. Use when the user runs /task-loop.
+description: Take a task from a pull request's review comments, a GitHub or Jira issue, or a plain-text request; plan it, write the acceptance tests first, implement it; run it through clean-context review rounds (/dual-review and /code-review, at a quick, standard or deep depth the user picks) that apply agreed fixes; ask the user for manual checks when they are needed; and stop with the code ready to commit, asking before any commit. Use when the user runs /task-loop.
 argument-hint: "<pr 123 | PR URL | issue 45 | issue URL | JIRA-123 | \"task text\"> [--depth quick|standard|deep] [--models a,b] [--worktree] [--confirm-plan] [--max-rounds N] | resume [id] | abort [id]"
 disable-model-invocation: true
-allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rev-parse *) Bash(git branch --show-current) Bash(git ls-files *) Bash(gh pr view *) Bash(gh issue view *) Bash(gh repo view *) PowerShell(git status *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git rev-parse *) PowerShell(git branch --show-current) PowerShell(git ls-files *) PowerShell(gh pr view *) PowerShell(gh issue view *) PowerShell(gh repo view *)
+allowed-tools: Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rev-parse *) Bash(git branch --show-current) Bash(git ls-files *) Bash(git hash-object *) Bash(gh pr view *) Bash(gh issue view *) Bash(gh repo view *) PowerShell(git status *) PowerShell(git diff *) PowerShell(git log *) PowerShell(git rev-parse *) PowerShell(git branch --show-current) PowerShell(git ls-files *) PowerShell(git hash-object *) PowerShell(gh pr view *) PowerShell(gh issue view *) PowerShell(gh repo view *)
 hooks:
   PreToolUse:
     - matcher: "Bash|PowerShell"
@@ -17,9 +17,10 @@ hooks:
 You are the orchestrator of this pipeline:
 
 ```
-preflight → intake → plan → choose depth → implement → checks
+preflight → intake → plan → acceptance tests → choose depth → implement → checks
   → review rounds    (each a NEW fresh reviewer session; which reviews run depends on the depth)
-  → manual check     (only if needed: ask the user, before the last planned round)
+  → run it           (the project's verify skill or a device check; ask the user only for the rest,
+                      before the last planned round)
   → final report → ask the user whether to commit
 ```
 
@@ -51,13 +52,13 @@ Arguments: `$ARGUMENTS`
    ```sh
    printf '%s %s %s\n' <label> start "$(date +%s)" >> .task-loop/<id>/timings.log   # and: <label> end
    ```
-   Labels: `intake`, `plan`, `implement`, `review-1`, `review-2`, …, `manual` (mostly time spent waiting for the user), `final`.
+   Labels: `intake`, `plan`, `acceptance`, `implement`, `review-1`, `review-2`, …, `manual` (running the app, and waiting for the user), `final`.
 8. Talk to the user in their language. Keep updates between phases to one or two lines.
 
 ## Phase 0: Preflight (before the lock)
 
 1. Subcommands:
-   - `resume [id]`: read `.task-loop/<id>/state.md`, or for a worktree run `.claude/worktrees/task-loop-<id>/.task-loop/<id>/state.md` (latest task of either if no id), including `depth`, `models`, `worktree`, `dual_review` and `code_review`. If `phase` is `done` or `aborted`, say so and stop: start a new run instead. Otherwise go to the repo root (step 3); if `worktree` is set, enter it again with the EnterWorktree tool (`path` = that folder). Warn if `HEAD` moved since `base`. Write `.task-loop/lock` with the id again, so the commit guard is on, then continue from the next unfinished phase.
+   - `resume [id]`: read `.task-loop/<id>/state.md`, or for a worktree run `.claude/worktrees/task-loop-<id>/.task-loop/<id>/state.md` (latest task of either if no id), including `depth`, `models`, `worktree`, `dual_review`, `code_review`, `acceptance` and `risky_paths`. If `phase` is `done` or `aborted`, say so and stop: start a new run instead. Otherwise go to the repo root (step 3); if `worktree` is set, enter it again with the EnterWorktree tool (`path` = that folder). Warn if `HEAD` moved since `base`. Write `.task-loop/lock` with the id again, so the commit guard is on, then continue from the next unfinished phase.
    - `abort [id]`: `rm -f .task-loop/lock`, set phase `aborted` in state.md, leave the working tree untouched, stop.
 2. Flags: `--depth quick|standard|deep` (skips the depth question in Phase 2), `--models a,b` (dual-review's two reviewer models), `--worktree` (work in a separate git worktree, step 8), `--confirm-plan` (always stop after the plan), `--max-rounds N` (total review rounds; overrides the depth's default, minimum 1).
 3. `git rev-parse --show-toplevel`. Not a git repo → stop. Work from the repo root.
@@ -92,20 +93,23 @@ Write `.task-loop/<id>/task.md` from the fetched source using the template. Requ
 
 1. Read the code the task touches. For wide searches, use Explore subagents and keep only their conclusions.
 2. Find the check command. Look first in `AGENTS.md`/`CLAUDE.md` for a single shared check command, then in `package.json` scripts, `Cargo.toml`, `Makefile`, or CI config. Prefer the narrowest set that covers the change: lint, typecheck, tests, build.
-3. Write `plan.md` from the template. It must include a **Manual verification** section: what cannot be verified automatically, with steps and the expected result, or `none`.
-4. **Choose the depth.** Recommend one from what the plan touches and how big it is, not from who wrote it:
-   - `deep`: auth or authorization, payments or billing, keys, signing or crypto, smart-contract or on-chain code, database migrations or schema, CI workflows, release or installer scripts, concurrency primitives, security config, or more than ~1,000 changed lines.
+3. Write `plan.md` from the template. It must include an **Acceptance tests** section (the tests that will show each requirement is done, or `none` with the reason) and a **Manual verification** section (what cannot be verified automatically, with steps and the expected result, or `none`).
+4. **Write the acceptance tests before any code.** Skip this only when `plan.md` says `none`: docs, comments, copy, or config with no behaviour a test can observe. Prefer tests that are hard to pass by accident: end-to-end through a real flow, property tests over generated inputs, or, for a refactor or migration, a differential test that compares the old output with the new. Put them where the repository keeps its tests (`tests/acceptance/` if it has one). If a deny rule refuses the write there (the repository protects that folder from agents), don't work around it: put them beside the other tests and say in `summary.md` that moving them into the protected folder is the user's step. Run them: a test of new behaviour must fail now, for the reason you expect; a differential test must pass. Then run `git hash-object -- <test paths>` and write `acceptance.md` (template): each test's hash, path, the requirement it proves, and its result before the code. From here on the tests are frozen, because they are the definition of done: the implementation makes them pass without editing them. If one turns out to be wrong, ask the user before changing it, then record its new hash.
+5. **Find the risky paths.** Collect what the repository itself marks as risky: the "Human review required" paths in `AGENTS.md` (or `CLAUDE.md`), the paths in `CODEOWNERS` (`.github/`, root or `docs/`), and the areas `REVIEW.md` names as Important or always to check. List them all under Risks in `plan.md` ("risky here: …", or "no risky paths marked"), and record those the plan touches as `risky_paths` in `state.md`, or `none`.
+6. **Choose the depth.** Recommend one from what the plan touches and how big it is, not from who wrote it:
+   - `deep`: any of the `risky_paths`, auth or authorization, payments or billing, keys, signing or crypto, smart-contract or on-chain code, database migrations or schema, CI workflows, release or installer scripts, concurrency primitives, security config, or more than ~1,000 changed lines. You wrote the code, so you don't get to lower the tier: with `risky_paths`, never recommend less than `deep`.
    - `quick`: only docs, comments, copy, tests or small local edits (renames, typos, nit-level PR comments), under ~200 changed lines, and nothing from the `deep` list.
    - `standard`: everything else.
 
-   If `--depth` was given, use it and don't ask. Otherwise ask one question: "Review depth?" with the three options, the recommended one first and marked "(Recommended)", each described by what runs (from the Depth table) in a few words, plus the reason for the recommendation in one line (for example "touches a DB migration"). If nobody can answer (unattended run), use the recommendation and say so in `summary.md`. Record `depth` in `state.md`.
-5. Gate. Continue without waiting unless one of these holds: `--confirm-plan` was given; there are open questions where a wrong guess is expensive; or the plan includes something hard to undo (a migration on shared data, deleting files or data, breaking a public API or contract, a major dependency upgrade). In those cases, show a short plan summary and ask, in the same AskUserQuestion call as the depth question when there is one.
+   If `--depth` was given, use it and don't ask. Otherwise ask one question: "Review depth?" with the three options, the recommended one first and marked "(Recommended)", each described by what runs (from the Depth table) in a few words, plus the reason for the recommendation in one line (for example "touches a DB migration", "touches `src/auth/`, which AGENTS.md marks for human review"). If nobody can answer (unattended run), use the recommendation and say so in `summary.md`. Record `depth` in `state.md`. The user may pick less than recommended; then name the risky paths in `summary.md`.
+7. Gate. Continue without waiting unless one of these holds: `--confirm-plan` was given; there are open questions where a wrong guess is expensive; or the plan includes something hard to undo (a migration on shared data, deleting files or data, breaking a public API or contract, a major dependency upgrade). In those cases, show a short plan summary and ask, in the same AskUserQuestion call as the depth question when there is one. Whenever you ask anything in this phase, list the acceptance tests above the question (path and what each proves): they are much shorter than the diff will be, and now is the cheapest moment for the user to say they test the wrong thing.
 
 ## Phase 3: Implement
 
-1. Implement the plan in this session. Add or update tests for changed behaviour. Keep the diff focused: no drive-by refactors or formatting of untouched code.
-2. Run the checks. Fix until they pass. If a failure is clearly unrelated to your change, note it as pre-existing; do not "fix" it silently.
+1. Implement the plan in this session. Make the acceptance tests pass without editing them; add or update other tests for changed behaviour. Keep the diff focused: no drive-by refactors or formatting of untouched code.
+2. Run the checks, and the acceptance tests if the checks don't include them. Fix until they pass. If a failure is clearly unrelated to your change, note it as pre-existing; do not "fix" it silently.
 3. Write `impl.md`: what changed per requirement, deviations from the plan and why, checks run and their results, and what is not verified.
+4. Compare the changed files (`git diff --name-only <base>` and `git ls-files --others --exclude-standard`) with the full risky list in `plan.md` (Phase 2, step 5). If the change touches one that the plan didn't and the depth is below `deep`: when the depth was the unattended recommendation, switch to `deep`; otherwise ask once whether to switch, recommending `deep`. Update `risky_paths` and `depth` in `state.md`.
 
 ## Phase 4: Review round 1 (clean session)
 
@@ -120,6 +124,7 @@ CR_EFFORT: medium | high | none
 MODELS: <a,b> | default
 BASE: <base sha>
 CHECKS: <check command(s)>
+ACCEPTANCE: .task-loop/<id>/acceptance.md | none
 DUAL_REVIEW: <skill name from Phase 0>
 CODE_REVIEW: <skill name from Phase 0, or none>
 SCOPE: all changes vs BASE: uncommitted, staged and untracked files (excluding .task-loop/)
@@ -129,13 +134,15 @@ Wait for the report. It is also saved as `review-1.md`. Then:
 - `BLOCKED`: show the reason and ask the user how to proceed. If the cause is that nested subagents are disabled (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`), tell the user. With their OK, run `/<DUAL_REVIEW> <base> --fix` from this session as a fallback (its reviewers are still fresh).
 - Items under "Needs user decision": ask now if they affect what later rounds review. Otherwise keep them for the final report.
 
-## Phase 5: Manual check (only when needed)
+## Phase 5: Run it, then manual check (only when needed)
 
-Ask when `plan.md` lists manual verification, or a review report asks for it, or a step needs something only the user has (secrets, a device, an account, a running service). Ask **before the last planned round** (round 2 at `standard` and `deep`), so whatever the user finds is reviewed too. At `quick`, the only planned round is round 1, so ask after it; if the user's problem leads to a fix, run one more `dual-review --depth quick` round on it.
+This phase runs when `plan.md` lists manual verification, or a review report asks for it, or a step needs something only the user has (secrets, a device, an account, a running service). At `standard` and `deep` it also runs when the change alters runtime behaviour and the repository has its own verify skill (`.claude/skills/verify/SKILL.md`), even if `plan.md` lists nothing: tests pass on code that can still fail when the app runs. Run it **before the last planned round** (round 2 at `standard` and `deep`), so whatever it finds is reviewed too. At `quick`, the only planned round is round 1, so run it after that; if what it finds leads to a fix, run one more `dual-review --depth quick` round on it.
 
-**Try an automated device check first.** If your skill list has a skill that runs the app on a device, emulator or simulator to check a change (for example a mobile PR-testing skill), and the manual steps are about app behaviour, invoke it with the steps and expected results. Ask the user only for what it couldn't check, or to confirm a problem it found. Record its result in `manual.md`.
+**Run the app yourself before asking**, in this order:
+1. **The project's verify skill.** If the repository has `.claude/skills/verify/SKILL.md`, follow it; otherwise, if your skill list has a `verify` skill (Claude Code ships one), invoke it. For the changed behaviour: exercise the changed part, try something that should fail, and keep the output or a screenshot. Don't create a verify skill in the repository as part of the task.
+2. **A device check.** If your skill list has a skill that runs the app on a device, emulator or simulator to check a change (for example a mobile PR-testing skill), and the steps are about app behaviour on a device, invoke it with the steps and expected results.
 
-Otherwise, print numbered steps: how to run the app, what to do, and the expected result. Then ask with options: "Works", "Found a problem" (they describe it), "Skip manual check". On a problem, fix it in this session (it is implementation work), re-run the checks, and append to `impl.md`. Record the outcome in `manual.md`.
+Record what each of them showed in `manual.md`. Ask the user only for what they couldn't check, or to confirm a problem they found: print numbered steps (how to run the app, what to do, the expected result), then ask with options: "Works", "Found a problem" (they describe it), "Skip manual check". On a problem, fix it in this session (it is implementation work), re-run the checks, and append to `impl.md`. Record the outcome in `manual.md`.
 
 ## Phase 6: Later rounds (each a new clean session)
 
@@ -148,10 +155,12 @@ If the final round changed files that the manual check covered, ask the user to 
 
 ## Phase 7: Final report, then ask about the commit
 
-1. Verify from scratch: `git status`, `git diff --stat <base>`, and run the checks once more.
+1. Verify from scratch: `git status`, `git diff --stat <base>`, run the checks and the acceptance tests once more, and run `git hash-object -- <acceptance test paths>` to confirm each matches `acceptance.md`. A test that changed without the user's OK means the code is **not** ready: say which, and ask.
 2. Write `summary.md` and show the user:
    - each requirement R1..Rn: done, partly done, or not done, and where;
+   - acceptance tests: unchanged and passing, changed with the user's OK, or none (and why);
    - depth (and whether the user chose it, it came from `--depth`, or the recommendation was used unattended);
+   - risky paths the change touches: a person should review these before merge, because an agent's review doesn't count for them;
    - review rounds: what ran, status and number of fixes per round;
    - checks and manual checks;
    - time per phase and round, from `timings.log`:
@@ -174,4 +183,4 @@ If the final round changed files that the manual check covered, ask the user to 
 ## Reference files
 
 - [references/intake.md](references/intake.md): source detection and fetch commands for PRs, issues, Jira, and free text.
-- [references/templates.md](references/templates.md): `state.md`, `task.md`, `plan.md`, `impl.md`, `manual.md`, `summary.md`.
+- [references/templates.md](references/templates.md): `state.md`, `task.md`, `plan.md`, `acceptance.md`, `impl.md`, `manual.md`, `summary.md`.

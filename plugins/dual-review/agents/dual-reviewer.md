@@ -82,6 +82,8 @@ class once, not once per line.
   or agent into a wrong action, a serious performance trap. Should fix.
 - `minor`: real but low-impact improvement worth doing now.
 - `nit`: style, naming, taste, cleanup, diagnostics. Listed, never voted on.
+  List at most five per block, the ones most worth fixing (or the limit
+  `REVIEW.md` sets): uncapped nits turn into extra fix commits and rounds.
 
 ## What failure looks like here
 
@@ -183,7 +185,7 @@ FINDING <A1|B1|S1>
 
 (repeat FINDING blocks; drop anything you would rate low confidence)
 
-NITS:
+NITS:                            (at most five)
 - <path:line> <one line>   (or "none")
 
 VERDICT: <APPROVE|CHANGES_NEEDED>
@@ -220,7 +222,7 @@ REOPEN F<n>                      (a SETTLED item, blocker-level evidence only)
 PRE-EXISTING:
 - <path:line> <severity> <one line + evidence>   (or "none")
 
-NITS:
+NITS:                            (at most five)
 - <path:line> <one line>   (or "none")
 
 VERDICT: <APPROVE|CHANGES_NEEDED>
@@ -254,7 +256,7 @@ NEW FINDING <A|B><n>             (only on lines the fix-only diff changed; block
 PRE-EXISTING:
 - <path:line> <severity> <one line>   (or "none")
 
-NITS:
+NITS:                            (at most five)
 - <path:line> <one line>   (or "none")
 
 VERDICT: <APPROVE|CHANGES_NEEDED>

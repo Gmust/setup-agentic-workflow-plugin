@@ -12,11 +12,13 @@ base: <sha at start>
 checks: npm run check
 dual_review: dual-review | dual-review:dual-review | code-review
 code_review: code-review | review | none
+acceptance: acceptance.md (3 tests) | none (<why: docs only, no observable behaviour>)
+risky_paths: src/auth/ (AGENTS.md human review), .github/workflows/ (CODEOWNERS) | none
 depth: standard (recommended: standard, because <reason>; chosen by: user | --depth flag | recommendation, unattended)
 models: sonnet,sonnet | default | <a,b from --models>
 worktree: none | .claude/worktrees/task-loop-<id> (branch task-loop/<id>)
 max_rounds: 3
-phase: intake | plan | implement | review-1 | manual | review-2 | review-3 | final | done | aborted
+phase: intake | plan | acceptance | implement | review-1 | manual | review-2 | review-3 | final | done | aborted
 rounds: 1:dual-review/standard VERIFIED(3) 2:code-review/medium FIXED(1) 3:dual-review/quick CLEAN
 manual: none | pending | passed | problem-fixed | skipped
 open_questions: Q1 (review-1), Q2 (review-2)
@@ -59,7 +61,10 @@ Fetched: <date>
 1. <step>, covering R1 (files: …)
 2. …
 
-## Tests
+## Acceptance tests
+- <path>: proves R1 (<end-to-end | property | differential | unit>), or "none: <why>"
+
+## Other tests
 - <test to add or update, and what it proves>
 
 ## Checks
@@ -67,12 +72,26 @@ Fetched: <date>
 
 ## Risks
 - <what could break, and how we'd notice>
+- risky here: <every path AGENTS.md, CODEOWNERS or REVIEW.md marks as risky>, or "no risky paths marked"
 
 ## Manual verification
 - <step → expected result>, or "none"
 
 ## Open questions
 - <question>, or "none"
+```
+
+## acceptance.md
+
+Written before any code, then frozen. Only the orchestrator writes it, and only after the user agrees to change a test.
+
+```markdown
+# Acceptance tests
+
+They define done. The implementation makes them pass without editing them; a change needs the user's OK.
+
+- <git hash-object output> tests/acceptance/signup_email.test.ts: R1, rejects an address without "@" (end-to-end; before the code: fails, form accepts it)
+- <hash> tests/report_diff.test.ts: R2, new report matches the old for the fixture set (differential; before the code: passes)
 ```
 
 ## impl.md
@@ -96,8 +115,10 @@ Fetched: <date>
 ## manual.md
 
 ```markdown
-# Manual checks
-- <date> asked: <steps> → result: works | problem: <description> → fixed in <files> | skipped
+# Run it and manual checks
+- <date> verify skill: <what was exercised, the failing case tried> → works | problem: <output>
+- <date> device check: <skill, steps> → works | problem: <description>
+- <date> asked the user: <steps> → result: works | problem: <description> → fixed in <files> | skipped
 ```
 
 ## summary.md
@@ -108,8 +129,14 @@ Fetched: <date>
 ## Requirements
 - R1: done | partly | not done. <where, one line>
 
+## Acceptance tests
+- unchanged and passing (3) | changed with the user's OK: <path, why> | none: <why>
+
 ## Depth
 standard (chosen by the user; recommended: standard)
+
+## Needs a human reviewer
+- <risky path touched, and where it is marked: AGENTS.md / CODEOWNERS / REVIEW.md>, or "none"
 
 ## Review rounds
 - Round 1 (dual-review, standard): VERIFIED, 3 fixes

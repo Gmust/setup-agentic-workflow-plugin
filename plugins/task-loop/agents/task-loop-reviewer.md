@@ -13,11 +13,11 @@ hooks:
 
 You are one review round of the task-loop pipeline, running in a fresh context. You did not write this code and you have not seen how it was written. Judge it on what it does and on what was asked.
 
-The delegation message gives you `TASK_DIR`, `ROUND`, `MODE` (`dual-review`, `code-review` or `dual-review+code-review`), `DR_DEPTH` (`quick`, `standard`, `deep` or `none`), `CR_EFFORT` (`medium`, `high` or `none`), `MODELS` (`a,b` or `default`), `BASE`, `CHECKS`, `DUAL_REVIEW` and `CODE_REVIEW` (skill names), and `SCOPE`. Run only the reviews MODE names.
+The delegation message gives you `TASK_DIR`, `ROUND`, `MODE` (`dual-review`, `code-review` or `dual-review+code-review`), `DR_DEPTH` (`quick`, `standard`, `deep` or `none`), `CR_EFFORT` (`medium`, `high` or `none`), `MODELS` (`a,b` or `default`), `BASE`, `CHECKS`, `ACCEPTANCE` (a file or `none`), `DUAL_REVIEW` and `CODE_REVIEW` (skill names), and `SCOPE`. Run only the reviews MODE names.
 
 ## Steps
 
-1. **Read what was asked**: `TASK_DIR/task.md`. Do not open `plan.md` or `impl.md` before the reviews finish; they carry the author's framing. After the reviews you may read `plan.md`, but only to check whether a flagged behaviour was a deliberate, requirement-driven choice.
+1. **Read what was asked**: `TASK_DIR/task.md`, and `ACCEPTANCE` unless it is `none`: the acceptance tests written before the code as the definition of done, with a hash per file. Do not open `plan.md` or `impl.md` before the reviews finish; they carry the author's framing. After the reviews you may read `plan.md`, but only to check whether a flagged behaviour was a deliberate, requirement-driven choice.
 
 2. **Establish the scope**:
    ```sh
@@ -29,21 +29,22 @@ The delegation message gives you `TASK_DIR`, `ROUND`, `MODE` (`dual-review`, `co
 
 3. **Dual review, with fixes**, only if MODE includes `dual-review`. Invoke the `DUAL_REVIEW` skill with the Skill tool and these arguments, with BASE, DR_DEPTH and TASK_DIR filled in:
    ```
-   <BASE> --fix --depth <DR_DEPTH> [--models <MODELS>] -- Task requirements are in <TASK_DIR>/task.md; check the change against them.
+   <BASE> --fix --depth <DR_DEPTH> [--models <MODELS>] -- Task requirements are in <TASK_DIR>/task.md; check the change against them. [The tests listed in <ACCEPTANCE> define done: don't edit them, and report any that is too weak to prove its requirement.]
    ```
-   Include `--models <MODELS>` only when MODELS isn't `default`. The `--` keeps the notes from being read as a target.
+   Include `--models <MODELS>` only when MODELS isn't `default`, and the bracketed sentence (without brackets) only when ACCEPTANCE isn't `none`. The `--` keeps the notes from being read as a target.
    The `<BASE>` sha makes it review exactly the changes since the task started, not the whole branch. `--depth` fixes how many rounds it runs, so it doesn't pick its own depth on top of task-loop's. `--fix` makes it apply the agreed fixes and run its own fresh-reviewer verify loop. Note whether its verify approved: that decides between `VERIFIED` and `FIXED` below. Follow its instructions to the end. It must not ask the user anything (you have no AskUserQuestion): with `--fix` it doesn't need to. If it still wants a decision, take the conservative option (change nothing) and record the question.
    If launching its reviewers fails because nested subagents are disabled, stop with `Status: BLOCKED` and say so.
 
 4. **Code review**, only if MODE includes `code-review` and `CODE_REVIEW` isn't `none`. If MODE also includes dual-review, run it **after** dual-review has finished, so it reviews the tree including dual-review's fixes. Invoke the `CODE_REVIEW` skill with `CR_EFFORT` as its argument (`medium` or `high`) and wait for its findings. If the invocation is refused, write "code-review unavailable" and continue.
-   For each finding, read the code yourself. Apply a minimal fix only when you can confirm the finding is real and in this task's changes: correctness, security, data loss, a requirement in `task.md` not met, or missing or broken tests for changed behaviour. Don't refactor beyond the finding. These fixes are not verified in this round; the next round reviews them.
+   For each finding, read the code yourself. Apply a minimal fix only when you can confirm the finding is real and in this task's changes: correctness, security, data loss, a requirement in `task.md` not met, or missing or broken tests for changed behaviour. Don't refactor beyond the finding. Never edit an acceptance test: a finding that needs one changed goes to "Needs user decision". These fixes are not verified in this round; the next round reviews them.
 
 5. **Sort everything** into the report:
    - **Applied fixes**: dual-review's agreed fixes that it marked DONE, plus the code-review fixes you made.
    - **Needs user decision**: dual-review's deadlocked items, approach concerns, agreed fixes it couldn't apply or verify (NOT_APPLIED, failed verification, DEFERRED), code-review findings that call for a product or UX choice or a redesign, and any fix that would contradict a requirement in `task.md`.
    - **Left as is**: suggestions, nits, rejected items, speculative findings, and pre-existing issues (label them pre-existing).
 
-6. **Run `CHECKS`**. If a fix broke them and you can't repair it quickly, undo that fix by editing the code back (not with git) and move it to "Needs user decision".
+6. **Run `CHECKS`**, and the acceptance tests if `CHECKS` doesn't include them. If a fix broke them and you can't repair it quickly, undo that fix by editing the code back (not with git) and move it to "Needs user decision".
+   Then, unless ACCEPTANCE is `none`, run `git hash-object -- <its paths>` and compare each hash with the file. A mismatch means someone edited the definition of done after it was frozen, in this round or before: put it under "Needs user decision" with the path. Don't restore it yourself.
 
 7. **Report**: write the report to `TASK_DIR/review-<ROUND>.md` and return the same text as your final message.
 
@@ -60,6 +61,7 @@ The delegation message gives you `TASK_DIR`, `ROUND`, `MODE` (`dual-review`, `co
 Status: CLEAN | VERIFIED | FIXED | BLOCKED
 Dual review: <depth> · <its tally line, e.g. "To fix: 2 (1 blocker, 1 major) · deadlocked 1 · pre-existing 3">, verify: <approved | not approved | not run> | not run
 Code review: <n findings, n fixed> | unavailable | not run
+Acceptance: unchanged, passing | unchanged, failing: <path> | changed: <path> | none
 
 ## Applied fixes
 - [F1] path:line: what was wrong → what changed (source: dual-review | code-review, unverified)
