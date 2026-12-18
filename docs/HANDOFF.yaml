@@ -1,39 +1,30 @@
-goal: feat/task-loop — dual-review 2.3.0 callable by other skills; add task-loop 1.0.0 (task → reviewed, ready-to-commit code) as a third plugin
+goal: feat/best-practices-2026-12 — apply Anthropic's Dec 2026 "Rethinking Claude Code best practices" to all three plugins
 done:
-  - dual-review 2.3.0 — no disable-model-invocation; description keeps its first words and says not to start unasked; without --fix and no AskUserQuestion it applies nothing; 3 scenarios added to its evaluation.md; README, AGENTS.md updated
-  - task-loop 1.0.0 in plugins/task-loop — skill, review-session agent, guard hook via hooks/hooks.json (plugin agents carry no hooks; review session found by agent_type), depth quick/standard/deep, VERIFIED vs FIXED rounds, timings, --worktree, --models, device-check step; own AGENTS.md and evaluation.md; dependency dual-review
-  - marketplace entry, root README (Task loop section, install lines), AGENTS.md (three plugins, map row, gate), CI job task-loop-guard on ubuntu/macos
-  - guard tests 169/169 under sh, dash, bash; repo gate run, see checks
+  - setup-agentic-workflow 2.5.0 — lean-instruction rules + removal proposals, map of only what code can't show; new guardrails skill (deny rules last, check protection, personal settings report-only); quality-gate CI without conditions, cloud check hook, verify skill; CODEOWNERS/branch-rule list; new recurring-bugs skill; 11 scenarios
+  - task-loop 1.1.0 — acceptance tests before code, frozen by git hash-object (acceptance.md), checked by reviewer and Phase 7; risky paths from AGENTS.md/CODEOWNERS/REVIEW.md force a deep recommendation, rechecked after implement; Phase 5 runs the verify skill first; 6 scenarios
+  - dual-review 2.3.1 — at most five nits per reviewer block and in the report; 1 scenario
+  - check-on-stop.sh template run under dash and bash in a temp git repo: local 0, pass 0, fail 2 (x3), 4th fail 0 + systemMessage
 wip: null
 blocked: null
-next: user pushes feat/task-loop and opens a PR to main; CI must pass; then run plugins/task-loop/evaluation.md and the 3 new dual-review scenarios by hand, record results here
+next: user reviews and pushes feat/best-practices-2026-12, opens a PR; after merge run the new scenarios by hand (guardrails, check hook, verify skill, acceptance first, risky floor, nit cap) and record results here
 decisions:
-  - task-loop lives here, not in Gmust/dual-review — one marketplace, one source per plugin
-  - dual-review is model-invocable from 2.3.0 so task-loop's review sessions can call it; the description guards against unasked starts
-  - handoff is YAML snapshot not MD log — read cost dominates, ~120 tokens vs 1.5k
-  - hooks live in plugin (personal), repo gets rule + file; settings.json hooks only on request
-  - PreCompact not used — cannot make the model write; counter bounds staleness
-  - dual-review is a separate plugin, recommended by setup, never installed by it
+  - deny rules only for what can't be taken back; written last in one edit; Claude Code only
+  - setup never writes personal settings or the sandbox; it lists them with a version caveat
+  - check hook is cloud-only (CLAUDE_CODE_REMOTE) and gives up after 3 tries; gate wrapped in braces so the log redirect covers chained steps
+  - acceptance tests frozen by hash, not by a hook; a change needs the user's OK
+  - risky paths come from the target repo's own files, never a built-in list
+  - task-loop lives here; dual-review model-invocable from 2.3.0 for task-loop's review sessions
+  - handoff is YAML snapshot; hooks live in hooks/hooks.json only (Claude Code and Codex read it)
   - REVIEW.md only when the team uses AI review; facts from the repo, never a stack checklist
-  - stale-base check compares baseRefOid with origin/<base> (GitHub moves baseRefOid on head push, not on base advance)
   - roadmap holds only milestones the user names; spec frameworks are linked, never restated
-  - Stop gate blocks once per turn by design; not worked around in headless runs
-  - counter reset keys on the handoff's content (cksum), not on what a command or patch names
-  - hooks live only in hooks/hooks.json — Claude Code and Codex both read it, Codex ignored the inline plugin.json hooks; test.sh fails on a second copy
-  - a CLI flag seen on only some versions is documented with its version (--trust needs codex-cli 0.169.0+)
-  - Codex load proof is a second codex exec plus the session rollout; --ask-for-approval is interactive-only on 0.171.0
-refs: [plugins/setup-agentic-workflow/shared/evaluation.md, README.md#context-persistence, README.md#codex--plugin, README.md#feedback-wanted]
+  - a CLI flag seen on only some versions is documented with its version
+refs: [plugins/setup-agentic-workflow/shared/templates.md, plugins/setup-agentic-workflow/shared/evaluation.md, plugins/task-loop/evaluation.md, README.md#feedback-wanted]
 checks:
   gate: python3 -B -m unittest discover -s plugins/setup-agentic-workflow/shared/tests -v && sh plugins/setup-agentic-workflow/hooks/test.sh && sh plugins/task-loop/tests/guard-git.test.sh
-  last: pass (28 tests, hooks OK, task-loop guard 169/169) 2026-12-17
-platforms: [macOS local, CI ubuntu/macos/windows]
+  last: pass (28 tests, hooks OK, task-loop guard 169/169; validator 18 docs, 50 links, 0 errors) 2026-12-18
+platforms: [linux workspace (gate, hook template); CI ubuntu/macos/windows on push]
 limitations:
-  - task-loop and dual-review 2.3.0 not run end to end in Claude Code yet; claude plugin validate passed for task-loop on the user's Mac (from the Gmust/dual-review copy), not re-run here
-  - "!cmd injection and ${CLAUDE_PLUGIN_ROOT} in skill bodies verified against Claude Code docs, not at runtime"
-  - Codex hook trust done by hand once on 0.171.0; re-trust after a script change, codex exec --json (shows no hook events), desktop app and ${CLAUDE_PLUGIN_ROOT} in skill bodies untested; Codex on Windows untested (POSIX sh, no commandWindows); codex 0.171.0 edited via python3 -c in the shell in 2 of 3 runs, which the Bash write heuristic does not count
-  - Codex activation run once per trust state on a constructed fixture, 0.171.0 only, skills from the fixture's .agents/skills, not the plugin route
-  - hand-written trust_level = "trusted" (fallback for codex older than 0.169.0) untested on 0.160.0
-  - install.ps1 never run (no pwsh on the dev machine)
-  - hooks watch one HANDOFF_FILE, per-project monorepo handoffs not followed; monorepo scenario not run on a real multi-package repository
-  - "repeat run is not byte-stable when run 1 leaves a known gate gap: run 1 authored `check` yet left `node --check a b` covering only a; run 2 added a step and `engines` (quality-gate, predates this branch)"
-  - headless -p cannot ask (roadmap question seen only with an ask-first prompt); headless Stop gate seen on claude 2.1.329 only
+  - no new skill or scenario run end to end in Claude Code or Codex yet; claude plugin validate not re-run for this branch
+  - /doctor prompt-audit, /auto-mode-setup, autoMode, /sandbox and claude auto-mode critique taken from the Dec 2026 post, not checked against a Claude Code version
+  - deny-rule path semantics (/x root-only, bare name any depth) from the post, not observed
+  - Codex hooks, activation and trust limits as before (0.171.0, constructed fixtures); install.ps1 never run

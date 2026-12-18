@@ -5,12 +5,12 @@
     "url": "https://github.com/Gmust"
   },
   "description": "Plugins for agent-friendly repositories: setup, consensus code review, and a task-to-commit loop.",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "plugins": [
     {
       "name": "setup-agentic-workflow",
       "source": "./plugins/setup-agentic-workflow",
-      "description": "Four skills (setup orchestrator, agent-entrypoints, quality-gate, handoff) plus context-persistence hooks: living docs/HANDOFF.yaml re-injected after compaction; REVIEW.md and PR template when the team uses AI review."
+      "description": "Six skills (setup orchestrator, agent-entrypoints, quality-gate, handoff, guardrails, recurring-bugs) plus context-persistence hooks: lean instructions, deny rules for what can't be undone, checks the agent can't edit, a living docs/HANDOFF.yaml re-injected after compaction; REVIEW.md, PR template and CODEOWNERS when the team uses AI review."
     },
     {
       "name": "dual-review",
@@ -20,7 +20,7 @@
     {
       "name": "task-loop",
       "source": "./plugins/task-loop",
-      "description": "Task to ready-to-commit code: plan, implement, clean-context review rounds (dual-review, then /code-review) at a depth you pick; asks before any commit. Needs dual-review; Claude Code only."
+      "description": "Task to ready-to-commit code: plan, acceptance tests first, implement, clean-context review rounds (dual-review, then /code-review) at a depth you pick, deep on paths the repo marks as risky; asks before any commit. Needs dual-review; Claude Code only."
     }
   ]
 }

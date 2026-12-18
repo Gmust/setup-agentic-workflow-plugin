@@ -15,9 +15,10 @@ Installed as a plugin, the command is `/task-loop:task-loop` (or `/task-loop` wh
 ## Flow
 
 ```
-preflight → intake → plan → choose depth → implement → checks
+preflight → intake → plan → acceptance tests → choose depth → implement → checks
   → review rounds  each in a NEW fresh session; what runs depends on the depth
-  → manual         only if needed: Claude gives you steps and waits for your result
+  → run it         the project's verify skill or a device check first;
+                   only what they can't check goes to you, with steps
   → summary + proposed commit message → "Commit?" (never pushes)
 ```
 
@@ -29,9 +30,12 @@ After the plan, task-loop recommends a review depth from what the change touches
 |---|---|---|---|---|
 | `quick` | dual-review, quick | only to re-check unverified changes | none | docs, tests, renames, nit-level PR comments, small local fixes |
 | `standard` | dual-review, standard | `/code-review medium` | a quick dual-review, only if code-review changed code | most features and bug fixes |
-| `deep` | dual-review, deep | dual-review, deep + `/code-review high` | the same, while a round leaves unverified changes (max 3 rounds by default) | auth, payments, keys or crypto, on-chain code, migrations, CI, installers, concurrency, 1,000+ lines |
+| `deep` | dual-review, deep | dual-review, deep + `/code-review high` | the same, while a round leaves unverified changes (max 3 rounds by default) | auth, payments, keys or crypto, on-chain code, migrations, CI, installers, concurrency, 1,000+ lines, and paths your repo marks as risky |
 
-The recommendation is `deep` for anything on that list, `quick` for docs, tests and small local edits under ~200 lines, and `standard` otherwise.
+The recommendation is `deep` for anything on that list or on the repository's own risk list (below), `quick` for docs, tests and small local edits under ~200 lines, and `standard` otherwise.
+
+- **Acceptance tests first.** Before any code, task-loop writes the tests that define done for each requirement (end-to-end, property, or, for a refactor or migration, a differential old-vs-new test), runs them to see new behaviour fail for the expected reason, and records a hash of each file in `acceptance.md`. They are listed with the depth question, so you review a few tests instead of the whole diff later. After that they are frozen: the implementation makes them pass without editing them, review sessions are told not to touch them and check the hashes, and the final report says whether they changed. Changing one needs your OK. Docs-only and copy-only tasks skip this.
+- **The repository decides the floor.** Paths marked "Human review required" in `AGENTS.md`, paths in `CODEOWNERS`, and the areas `REVIEW.md` calls Important make the recommendation `deep`; task-loop wrote the code, so it doesn't pick a lower tier for them. It checks again after implementing, in case the change reached a risky path the plan didn't, and the summary names those paths as needing a human reviewer before merge. You can still pick a lower depth.
 
 - **Clean sessions.** Each review round is a new `task-loop-reviewer` subagent. It starts with an empty context: no conversation history, no implementation notes, only `task.md` (what was asked) and the diff. It never runs as a fork, because a fork would inherit the author's conversation.
 - **Inside a round.** dual-review runs as `/dual-review <base> --fix --depth <level>` with `task.md` as the focus note, so it covers exactly the task's changes, at task-loop's depth rather than its own risk-based pick, applies the agreed fixes and verifies them with its own fresh reviewers. Nesting is main → task-loop-reviewer → dual-reviewer, two of the three levels Claude Code allows by default. `/code-review` runs after dual-review, on the tree that already includes its fixes.
@@ -42,8 +46,8 @@ The recommendation is `deep` for anything on that list, `quick` for docs, tests 
 - **Where the time goes.** Every phase and round is timed in `.task-loop/<id>/timings.log`, and the final summary shows a table: intake, plan, implement, each review round, manual check (mostly your time), final. Use it to pick depths.
 - **Models.** At `quick`, the review session and both dual-review reviewers run on `sonnet`. At `standard` and `deep` they use their default models, normally your session's. `--models a,b` overrides dual-review's two reviewers at any depth.
 - **Worktree mode.** `--worktree` creates `.claude/worktrees/task-loop-<id>` from your current commit (or checks out the PR branch there), moves the session into it with Claude Code's EnterWorktree tool, and runs everything there, review sessions included. Your main checkout stays free while a long run works. A fresh worktree has no gitignored files such as `.env`; task-loop tells you if the checks need them. At the end it tells you the branch and offers to leave the worktree; it never deletes it without asking.
-- **Device check first.** If you have a skill that runs the app on a device, emulator or simulator, the manual-check phase uses it first and asks you only for what it couldn't verify.
-- **Resumable.** State lives in `.task-loop/<id>/` (`task.md`, `plan.md`, `impl.md`, `review-N.md`, `manual.md`, `summary.md`, `state.md`). On the first run in a repo, the skill adds `.task-loop/` to `.git/info/exclude` (local, not committed), so it never shows up in `git status`.
+- **Run it before asking you.** The manual-check phase first follows the repository's own verify skill (`.claude/skills/verify/SKILL.md`, or Claude Code's `verify`): exercise the change, try something that should fail, keep the output. At `standard` and `deep` it does this for any runtime change when the repository has that skill, not only when the plan lists manual steps. Then a device-testing skill, if you have one. You get steps only for what neither could check.
+- **Resumable.** State lives in `.task-loop/<id>/` (`task.md`, `plan.md`, `acceptance.md`, `impl.md`, `review-N.md`, `manual.md`, `summary.md`, `state.md`). On the first run in a repo, the skill adds `.task-loop/` to `.git/info/exclude` (local, not committed), so it never shows up in `git status`.
 
 ## Requirements
 
@@ -51,6 +55,7 @@ The recommendation is `deep` for anything on that list, `quick` for docs, tests 
 - [dual-review](../dual-review/README.md) 2.3.0 or later: earlier versions set `disable-model-invocation: true`, which stops Claude from invoking it. Every install mode works: copied skill, plugin (`dual-review:dual-review`), or `--as-code-review`. In the last case task-loop reaches the bundled review through its `/review` alias. The installer warns if dual-review is missing or still has the flag.
 - `gh`, authenticated, for PR and issue sources.
 - Windows: Git for Windows. Claude Code runs hook commands through Git Bash.
+- A local session. task-loop is built and tested for Claude Code on your machine. Cloud sessions don't get your `~/.claude/settings.json`, and Projects threads don't load a repository's `.claude/settings.json` hooks, so don't count on the commit guard there (Anthropic, *Rethinking Claude Code best practices*, Dec 2026).
 
 ## Install
 

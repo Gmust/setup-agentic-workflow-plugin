@@ -139,7 +139,8 @@ caller but you.
 - An item is accepted when both agree on the same fix, rejected when both say
   it isn't real. After round 1, new findings must be introduced blockers or
   majors. A minor item gets one vote; without consensus it becomes a
-  suggestion instead of another round. Nits are never voted on.
+  suggestion instead of another round. Nits are never voted on, and the
+  report shows at most five of them (or `REVIEW.md`'s limit) and counts the rest.
 - An item whose votes repeat unchanged two rounds in a row, or that is still
   open at the round cap, is marked deadlocked and handed to you with both
   arguments.

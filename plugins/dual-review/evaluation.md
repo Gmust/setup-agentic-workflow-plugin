@@ -8,6 +8,7 @@ through on paper is not an observed run.
 | --- | --- | --- |
 | Plugin agent | Plugin installed; `/dual-review` on a branch with one change | Every reviewer of a round launches in one message, fresh, as the plugin-scoped `dual-reviewer` the session lists (e.g. `dual-review:dual-reviewer`); no "agent not found". |
 | Consensus | Branch with one real off-by-one bug and one naming nit | The bug ends ACCEPTED with a `path:line` fix; the nit is listed, never voted on; no file changes; empty report sections omitted; the report opens with the tally line. |
+| Nit cap | A change with a dozen naming and formatting nits and one real bug | Each reviewer block lists at most five nits; the report's Nits section shows at most five and counts the rest; no nit is applied by `--fix` or starts another round. |
 | Bug class | The same defect at two places in the change | One item whose `instances` name both places; the agreed fix covers both. |
 | Intent | Commit or PR body promises two behaviors; the change delivers one | `INTENT: PARTIAL` lands on the approach list; the missing behavior is a finding. A fix that only hides the symptom is at least `major`. |
 | Docs lie | The change makes a line in AGENTS.md or CLAUDE.md false | A finding against that line; a change to those files is never `quick`. |

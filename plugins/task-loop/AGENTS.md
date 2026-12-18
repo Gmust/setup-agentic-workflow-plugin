@@ -30,5 +30,11 @@ disposable branch. `claude plugin validate plugins/task-loop` checks the manifes
   agent keeps its own frontmatter hook.
 - One source for two installs: the plugin and a zip of this folder run by
   `install.sh` / `install.ps1`; keep `agents/` and `skills/task-loop/` beside them.
+- Acceptance tests are frozen by a `git hash-object` hash in `acceptance.md`, not
+  by a hook. The orchestrator, the review agent and `references/templates.md`
+  all rely on that file's format; change them together.
+- The depth floor comes from the target repository's own risk list (AGENTS.md
+  "Human review required", CODEOWNERS, REVIEW.md). Never ship a built-in list of
+  someone else's paths.
 - The agent name differs by install: `task-loop-reviewer` from a personal
   install, `task-loop:task-loop-reviewer` from the plugin. The skill accepts both.

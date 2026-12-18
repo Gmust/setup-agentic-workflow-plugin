@@ -2,9 +2,10 @@
 
 ## Mission and scope
 
-This repository publishes three plugins. `setup-agentic-workflow`: four skills
+This repository publishes three plugins. `setup-agentic-workflow`: six skills
 (`setup-agentic-workflow` orchestrator, `agent-entrypoints`, `quality-gate`,
-`handoff`), shared templates and helpers, and hooks that keep a living
+`handoff`, `guardrails`, and the user-run `recurring-bugs`), shared templates
+and helpers, and hooks that keep a living
 `docs/HANDOFF.yaml` in context across compaction; it prepares other
 repositories for coding agents. `dual-review`: a user-invoked consensus code
 review (skill plus the read-only `dual-reviewer` agent), which setup recommends
@@ -55,7 +56,8 @@ Never write to a path outside this repository as part of a change here.
 | Area | Path | Owns | Checks |
 | --- | --- | --- | --- |
 | Orchestrator | `.../skills/setup-agentic-workflow/SKILL.md` | Inspect once, ask once, run the parts, validate | behavioral scenarios, run by hand |
-| Part skills | `.../skills/{agent-entrypoints,quality-gate,handoff}/SKILL.md` | One artifact each; standalone and idempotent | behavioral scenarios, run by hand |
+| Part skills | `.../skills/{agent-entrypoints,quality-gate,handoff,guardrails}/SKILL.md` | One artifact each; standalone and idempotent; guardrails writes last and only `.claude/settings.json` permissions | behavioral scenarios, run by hand |
+| Review mining | `.../skills/recurring-bugs/SKILL.md` | Read-only proposals from merged PRs' review comments and reverts | behavioral scenarios, run by hand |
 | Review plugin | [plugins/dual-review](plugins/dual-review/AGENTS.md) | Coordinator and read-only reviewer: consensus rounds, risk-based depth, optional fix and verify | its `evaluation.md`, run by hand |
 | Task-loop plugin | [plugins/task-loop](plugins/task-loop/AGENTS.md) | Plan, implement, depth-based review rounds, ask before commit; commit guard | `tests/guard-git.test.sh`; its `evaluation.md`, run by hand |
 | Hooks | `.../hooks/hooks.json` (read by Claude Code and Codex), `.../hooks/*.sh` | Re-inject handoff on SessionStart; remind every N mutating calls; block Stop once per turn while files changed this session are newer than the handoff, or it fails lint | `hooks/test.sh` |
@@ -84,6 +86,11 @@ plugin, so a per-plugin file for setup would only restate it.
 - Hooks are POSIX `sh` + `jq` + `git`, no-op without the handoff file, and
   never author handoff content — the agent writes it, hooks only inject,
   remind and gate.
+- Setup never writes personal settings (`~/.claude/settings.json`,
+  `.claude/settings.local.json`) or the sandbox; it lists them in the report.
+  Guidance taken from Anthropic's December 2026 best-practices post names the
+  command or setting, and the report tells the user to check it against their
+  Claude Code version.
 - Behavior claimed in any `SKILL.md` needs a scenario in `shared/evaluation.md`.
   A passing unit test is not evidence that the skill behaves correctly.
 
@@ -103,7 +110,7 @@ natural request, whether Codex loads it, and every scenario in
 exercised by hand in disposable repositories — headless `claude -p` with only
 these plugins via `--plugin-dir` and `--setting-sources project,local`, and
 `codex exec --trust --sandbox workspace-write` with a throwaway
-`HOME`/`CODEX_HOME` and the four skills plus `shared/` in the fixture's
+`HOME`/`CODEX_HOME` and the skills plus `shared/` in the fixture's
 `.agents/` — and the result belongs in the handoff. `--trust` needs codex-cli
 0.169.0 or later. Older versions reject it; for them, add the entry it writes to
 `$CODEX_HOME/config.toml` by hand (untested on 0.160.0). The key is the
